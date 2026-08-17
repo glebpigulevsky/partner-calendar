@@ -30,7 +30,8 @@ async function init(db: Client): Promise<void> {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         date TEXT NOT NULL,            -- YYYY-MM-DD (local)
-        status TEXT NOT NULL CHECK (status IN ('free','busy')),
+        am TEXT CHECK (am IN ('free','busy')),  -- first half of the day (NULL = unset)
+        pm TEXT CHECK (pm IN ('free','busy')),  -- second half of the day (NULL = unset)
         note TEXT,
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         UNIQUE (user_id, date)
@@ -51,6 +52,33 @@ async function init(db: Client): Promise<void> {
     ],
     "write"
   );
+
+  // Migrate pre-half-day schema (single `status` column) to am/pm columns.
+  const legacy = await db.execute(
+    "SELECT COUNT(*) AS n FROM pragma_table_info('availability') WHERE name = 'status'"
+  );
+  if (Number(legacy.rows[0].n) > 0) {
+    await db.batch(
+      [
+        `CREATE TABLE availability_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          date TEXT NOT NULL,
+          am TEXT CHECK (am IN ('free','busy')),
+          pm TEXT CHECK (pm IN ('free','busy')),
+          note TEXT,
+          updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+          UNIQUE (user_id, date)
+        )`,
+        `INSERT INTO availability_new (id, user_id, date, am, pm, note, updated_at)
+         SELECT id, user_id, date, status, status, note, updated_at FROM availability`,
+        `DROP TABLE availability`,
+        `ALTER TABLE availability_new RENAME TO availability`,
+        `CREATE INDEX IF NOT EXISTS idx_availability_date ON availability(date)`,
+      ],
+      "write"
+    );
+  }
 
   const res = await db.execute("SELECT COUNT(*) AS n FROM users");
   if (Number(res.rows[0].n) === 0) {

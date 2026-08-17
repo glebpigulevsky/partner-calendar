@@ -19,26 +19,28 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(rows(res));
 }
 
-// PUT /api/availability  { user_id, date, status: 'free' | 'busy' | null, note? }
-// status null clears the entry for that user+date.
+// PUT /api/availability  { user_id, date, am, pm, note? }
+// am/pm: 'free' | 'busy' | null (null = unset). Both null clears the entry.
 export async function PUT(req: NextRequest) {
   const body = await req.json();
-  const { user_id, date, status, note } = body as {
+  const { user_id, date, am, pm, note } = body as {
     user_id?: number;
     date?: string;
-    status?: "free" | "busy" | null;
+    am?: "free" | "busy" | null;
+    pm?: "free" | "busy" | null;
     note?: string | null;
   };
 
   if (!user_id || !date || !DATE_RE.test(date)) {
     return NextResponse.json({ error: "user_id and date (YYYY-MM-DD) required" }, { status: 400 });
   }
-  if (status !== "free" && status !== "busy" && status !== null) {
-    return NextResponse.json({ error: "status must be 'free', 'busy' or null" }, { status: 400 });
+  const valid = (v: unknown) => v === "free" || v === "busy" || v === null || v === undefined;
+  if (!valid(am) || !valid(pm)) {
+    return NextResponse.json({ error: "am and pm must be 'free', 'busy' or null" }, { status: 400 });
   }
 
   const db = await getDb();
-  if (status === null) {
+  if (!am && !pm) {
     await db.execute({
       sql: "DELETE FROM availability WHERE user_id = ? AND date = ?",
       args: [user_id, date],
@@ -47,11 +49,11 @@ export async function PUT(req: NextRequest) {
   }
 
   await db.execute({
-    sql: `INSERT INTO availability (user_id, date, status, note, updated_at)
-          VALUES (?, ?, ?, ?, datetime('now'))
+    sql: `INSERT INTO availability (user_id, date, am, pm, note, updated_at)
+          VALUES (?, ?, ?, ?, ?, datetime('now'))
           ON CONFLICT (user_id, date)
-          DO UPDATE SET status = excluded.status, note = excluded.note, updated_at = datetime('now')`,
-    args: [user_id, date, status, note ?? null],
+          DO UPDATE SET am = excluded.am, pm = excluded.pm, note = excluded.note, updated_at = datetime('now')`,
+    args: [user_id, date, am ?? null, pm ?? null, note ?? null],
   });
 
   const row = firstRow(

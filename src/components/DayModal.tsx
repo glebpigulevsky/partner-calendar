@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Availability, AvailabilityStatus, CoupleEvent, User } from "@/lib/types";
+import type { Availability, CoupleEvent, HalfDayStatus, User } from "@/lib/types";
+import { availabilityLabel } from "@/lib/types";
 import { humanDate } from "@/lib/dates";
 import { paletteFor } from "@/lib/colors";
 import EventForm, { EventInput } from "./EventForm";
@@ -16,7 +17,8 @@ type Props = {
   onSetAvailability: (
     userId: number,
     date: string,
-    status: AvailabilityStatus | null,
+    am: HalfDayStatus,
+    pm: HalfDayStatus,
     note?: string | null
   ) => Promise<void>;
   onCreateEvent: (input: EventInput) => Promise<void>;
@@ -51,11 +53,14 @@ export default function DayModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const statusBtn = (status: AvailabilityStatus | null, label: string, activeCls: string) => {
-    const isActive = (myAvail?.status ?? null) === status;
+  const statusBtn = (am: HalfDayStatus, pm: HalfDayStatus, label: string, activeCls: string) => {
+    const isActive =
+      am === null && pm === null
+        ? false
+        : (myAvail?.am ?? null) === am && (myAvail?.pm ?? null) === pm;
     return (
       <button
-        onClick={() => onSetAvailability(activeUser.id, date, status, note.trim() || null)}
+        onClick={() => onSetAvailability(activeUser.id, date, am, pm, note.trim() || null)}
         className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
           isActive
             ? activeCls
@@ -69,11 +74,11 @@ export default function DayModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
+        className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between">
@@ -94,18 +99,20 @@ export default function DayModal({
             availability
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {statusBtn("free", "✅ Free", "border-emerald-300 bg-emerald-50 text-emerald-700")}
-            {statusBtn("busy", "⛔ Busy", "border-amber-300 bg-amber-50 text-amber-700")}
-            {myAvail && statusBtn(null, "Clear", "border-zinc-300 bg-zinc-100 text-zinc-600")}
+            {statusBtn("free", "free", "✅ All day", "border-emerald-300 bg-emerald-50 text-emerald-700")}
+            {statusBtn("free", "busy", "🌅 First half", "border-emerald-300 bg-emerald-50 text-emerald-700")}
+            {statusBtn("busy", "free", "🌆 Second half", "border-emerald-300 bg-emerald-50 text-emerald-700")}
+            {statusBtn("busy", "busy", "⛔ Busy", "border-amber-300 bg-amber-50 text-amber-700")}
+            {myAvail && statusBtn(null, null, "Clear", "border-zinc-300 bg-zinc-100 text-zinc-600")}
           </div>
           <input
-            className="mt-3 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-zinc-400"
+            className="mt-3 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base outline-none focus:border-zinc-400 sm:text-sm"
             placeholder="Note (e.g. free after 6pm)"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             onBlur={() => {
               if (myAvail && (note.trim() || null) !== (myAvail.note ?? null)) {
-                onSetAvailability(activeUser.id, date, myAvail.status, note.trim() || null);
+                onSetAvailability(activeUser.id, date, myAvail.am, myAvail.pm, note.trim() || null);
               }
             }}
           />
@@ -123,7 +130,7 @@ export default function DayModal({
                 <span className={`font-medium ${pal.text}`}>{u.name}</span>
                 {a ? (
                   <span>
-                    is {a.status === "free" ? "✅ free" : "⛔ busy"}
+                    is {availabilityLabel(a)}
                     {a.note ? ` — “${a.note}”` : ""}
                   </span>
                 ) : (

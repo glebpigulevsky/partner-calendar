@@ -44,7 +44,7 @@ export default function EventForm({ initial, defaultDate, onSubmit, onCancel }: 
   }
 
   const input =
-    "w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-800 outline-none focus:border-zinc-400";
+    "w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-base text-zinc-800 outline-none focus:border-zinc-400 sm:text-sm";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
@@ -55,10 +55,10 @@ export default function EventForm({ initial, defaultDate, onSubmit, onCancel }: 
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />
-      <div className="flex gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <input
           type="date"
-          className={input}
+          className={`${input} col-span-2`}
           value={date}
           onChange={(e) => setDate(e.target.value)}
           required

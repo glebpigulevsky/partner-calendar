@@ -22,9 +22,9 @@ Open http://localhost:3000.
 ## How it works
 
 - **"I am:" switcher** (top right) — pick which of you is using the app right now. Double-click a name to rename it (do this first: set your two names).
-- **Click any day** — set your availability (✅ Free / ⛔ Busy, plus an optional note like "free after 6pm"), see your partner's status, and add events.
-- **Green-tinted days** — you're both marked free. That's date night material.
-- **Dots in a day cell** — each partner's availability (solid = free, pale = busy). Hover for the note.
+- **Click any day** — set your availability (✅ All day / 🌅 First half / 🌆 Second half / ⛔ Busy, plus an optional note like "free after 6pm"), see your partner's status, and add events.
+- **Green-tinted days** — you're both free during the same half of the day. That's date night material.
+- **Bars in a day cell** — one bar per partner, split in two: left segment = first half of the day, right = second half. Filled with the partner's color where free, gray where busy. Hover for the note.
 - **Events** appear as chips on the calendar and in the editable **Upcoming events** list below (edit / delete inline).
 
 ## Data model
@@ -32,7 +32,7 @@ Open http://localhost:3000.
 SQLite tables (created automatically on first run in `src/lib/db.ts`):
 
 - `users` — the two of you (id, name, color)
-- `availability` — one row per user per day: `free`/`busy` + optional note
+- `availability` — one row per user per day: independent `am`/`pm` half-day statuses (`free`/`busy`/unset) + optional note
 - `events` — title, date, optional start/end time, notes, who created it
 
 ## API

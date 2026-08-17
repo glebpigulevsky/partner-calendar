@@ -63,7 +63,7 @@ export default function EventList({ events, users, onUpdate, onDelete, onSelectD
             return (
               <li
                 key={e.id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm"
+                className="flex items-center justify-between gap-2 rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm sm:gap-3 sm:p-4"
               >
                 <button
                   onClick={() => onSelectDay(e.date)}

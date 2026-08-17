@@ -4,13 +4,15 @@ export type User = {
   color: string; // tailwind hue key: "violet" | "rose"
 };
 
-export type AvailabilityStatus = "free" | "busy";
+/** Status of one half of a day. null = not set. */
+export type HalfDayStatus = "free" | "busy" | null;
 
 export type Availability = {
   id: number;
   user_id: number;
   date: string; // YYYY-MM-DD
-  status: AvailabilityStatus;
+  am: HalfDayStatus; // first half of the day
+  pm: HalfDayStatus; // second half of the day
   note: string | null;
 };
 
@@ -25,3 +27,14 @@ export type CoupleEvent = {
   created_at: string;
   updated_at: string;
 };
+
+/** Human label for a day's availability, e.g. "free first half". */
+export function availabilityLabel(a: Pick<Availability, "am" | "pm">): string {
+  if (a.am === "free" && a.pm === "free") return "free all day";
+  if (a.am === "free") return "free first half";
+  if (a.pm === "free") return "free second half";
+  if (a.am === "busy" && a.pm === "busy") return "busy";
+  if (a.am === "busy") return "busy first half";
+  if (a.pm === "busy") return "busy second half";
+  return "not set";
+}

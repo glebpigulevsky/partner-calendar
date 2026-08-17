@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Availability, AvailabilityStatus, CoupleEvent, User } from "@/lib/types";
+import type { Availability, CoupleEvent, HalfDayStatus, User } from "@/lib/types";
 import { monthGridDays, monthLabel, ymd } from "@/lib/dates";
 import { paletteFor } from "@/lib/colors";
 import MonthGrid from "./MonthGrid";
@@ -65,13 +65,14 @@ export default function CalendarApp() {
   async function setDayAvailability(
     userId: number,
     date: string,
-    status: AvailabilityStatus | null,
+    am: HalfDayStatus,
+    pm: HalfDayStatus,
     note?: string | null
   ) {
     await fetch("/api/availability", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user_id: userId, date, status, note: note ?? null }),
+      body: JSON.stringify({ user_id: userId, date, am, pm, note: note ?? null }),
     });
     await refreshAvailability();
   }
@@ -129,10 +130,10 @@ export default function CalendarApp() {
   const activeUser = users.find((u) => u.id === activeUserId);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
+    <div className="mx-auto max-w-5xl px-3 py-5 sm:px-4 sm:py-8">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Our Calendar</h1>
+          <h1 className="text-xl font-bold tracking-tight text-zinc-900 sm:text-2xl">Our Calendar</h1>
           <p className="text-sm text-zinc-500">
             Mark when you&apos;re free, plan your dates together.
           </p>
@@ -167,7 +168,7 @@ export default function CalendarApp() {
         )}
       </header>
 
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-y-2">
         <div className="flex items-center gap-1">
           <button
             onClick={() => shiftMonth(-1)}
@@ -191,13 +192,14 @@ export default function CalendarApp() {
           </button>
         </div>
         <h2 className="text-lg font-semibold text-zinc-800">{monthLabel(year, month)}</h2>
-        <div className="flex items-center gap-4 text-xs text-zinc-500">
+        <div className="flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-zinc-500 sm:w-auto sm:justify-end">
           {users.map((u) => (
             <span key={u.id} className="flex items-center gap-1.5">
               <span className={`h-2.5 w-2.5 rounded-full ${paletteFor(u.color).dot}`} />
               {u.name} free
             </span>
           ))}
+          <span className="text-zinc-400">bar halves = 1st / 2nd half of day</span>
         </div>
       </div>
 
