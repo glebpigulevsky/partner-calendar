@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Our Calendar
 
-## Getting Started
+A tiny fullstack app for two people to share availability and plan dates.
 
-First, run the development server:
+## Stack
+
+- **Next.js 16** (App Router, TypeScript) — frontend + API in one app
+- **SQLite/libSQL** via `@libsql/client` — local dev uses a zero-config file database (`data/app.db`, auto-created and gitignored); production uses [Turso](https://turso.tech) (hosted, free tier)
+- **Tailwind CSS v4**
+
+## Run it
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+> Note: this project has its own `.npmrc` pointing at the public npm registry (the machine-global one points at a corporate registry).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## How it works
 
-## Learn More
+- **"I am:" switcher** (top right) — pick which of you is using the app right now. Double-click a name to rename it (do this first: set your two names).
+- **Click any day** — set your availability (✅ Free / ⛔ Busy, plus an optional note like "free after 6pm"), see your partner's status, and add events.
+- **Green-tinted days** — you're both marked free. That's date night material.
+- **Dots in a day cell** — each partner's availability (solid = free, pale = busy). Hover for the note.
+- **Events** appear as chips on the calendar and in the editable **Upcoming events** list below (edit / delete inline).
 
-To learn more about Next.js, take a look at the following resources:
+## Data model
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+SQLite tables (created automatically on first run in `src/lib/db.ts`):
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `users` — the two of you (id, name, color)
+- `availability` — one row per user per day: `free`/`busy` + optional note
+- `events` — title, date, optional start/end time, notes, who created it
 
-## Deploy on Vercel
+## API
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- `GET /api/users`, `PATCH /api/users` — list / rename
+- `GET /api/availability?start=&end=`, `PUT /api/availability` — read range / upsert (status `null` clears)
+- `GET/POST /api/events`, `PATCH/DELETE /api/events/:id`
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deploy (Vercel + Turso)
+
+Locally nothing is required — with no env vars set, the app uses `file:data/app.db`. In production, set two env vars (see `.env.example`):
+
+1. **Create the database** (one-time):
+   ```bash
+   brew install tursodatabase/tap/turso
+   turso auth signup                      # sign in with GitHub
+   turso db create couple-calendar
+   turso db show couple-calendar --url    # → TURSO_DATABASE_URL
+   turso db tokens create couple-calendar # → TURSO_AUTH_TOKEN
+   ```
+2. **Push the repo to GitHub** (private is fine).
+3. **Import it at [vercel.com/new](https://vercel.com/new)**, and in the project settings add the two env vars from step 1. Deploy.
+
+Tables are created automatically on the first request. Both of you then use the same Vercel URL from any device.
+
+⚠️ There is no auth yet — anyone with the URL can edit the calendar. Keep the URL private until login is added.
+
+## Post-MVP roadmap
+
+- **Auth**: add [Auth.js (NextAuth)](https://authjs.dev/) with the Google provider — replaces the "I am" switcher with real logins.
+- **Google Calendar sync**: with Google OAuth in place, request the `calendar.events` scope and push/pull events via the Google Calendar API.

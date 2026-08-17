@@ -1,0 +1,90 @@
+import { createClient, type Client, type ResultSet } from "@libsql/client";
+import path from "path";
+import fs from "fs";
+
+// Local dev uses a file database (data/app.db) with zero setup.
+// In production set TURSO_DATABASE_URL (libsql://...) and TURSO_AUTH_TOKEN.
+const globalForDb = globalThis as unknown as {
+  __db?: Client;
+  __dbReady?: Promise<void>;
+};
+
+function createDb(): Client {
+  const url = process.env.TURSO_DATABASE_URL ?? "file:data/app.db";
+  if (url.startsWith("file:")) {
+    const dataDir = path.join(process.cwd(), "data");
+    if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+  }
+  return createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
+}
+
+async function init(db: Client): Promise<void> {
+  await db.batch(
+    [
+      `CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        color TEXT NOT NULL
+      )`,
+      `CREATE TABLE IF NOT EXISTS availability (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        date TEXT NOT NULL,            -- YYYY-MM-DD (local)
+        status TEXT NOT NULL CHECK (status IN ('free','busy')),
+        note TEXT,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (user_id, date)
+      )`,
+      `CREATE TABLE IF NOT EXISTS events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        date TEXT NOT NULL,            -- YYYY-MM-DD (local)
+        start_time TEXT,               -- HH:MM, optional
+        end_time TEXT,                 -- HH:MM, optional
+        notes TEXT,
+        created_by INTEGER NOT NULL REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_availability_date ON availability(date)`,
+      `CREATE INDEX IF NOT EXISTS idx_events_date ON events(date)`,
+    ],
+    "write"
+  );
+
+  const res = await db.execute("SELECT COUNT(*) AS n FROM users");
+  if (Number(res.rows[0].n) === 0) {
+    await db.batch(
+      [
+        { sql: "INSERT INTO users (id, name, color) VALUES (?, ?, ?)", args: [1, "Partner 1", "violet"] },
+        { sql: "INSERT INTO users (id, name, color) VALUES (?, ?, ?)", args: [2, "Partner 2", "rose"] },
+      ],
+      "write"
+    );
+  }
+}
+
+export async function getDb(): Promise<Client> {
+  if (!globalForDb.__db) {
+    globalForDb.__db = createDb();
+    globalForDb.__dbReady = init(globalForDb.__db);
+  }
+  await globalForDb.__dbReady;
+  return globalForDb.__db;
+}
+
+/** Convert a libsql ResultSet into plain JSON-safe objects. */
+export function rows(res: ResultSet): Record<string, unknown>[] {
+  return res.rows.map((row) =>
+    Object.fromEntries(
+      res.columns.map((col, i) => {
+        const v = row[i];
+        return [col, typeof v === "bigint" ? Number(v) : v];
+      })
+    )
+  );
+}
+
+export function firstRow(res: ResultSet): Record<string, unknown> | null {
+  return rows(res)[0] ?? null;
+}
