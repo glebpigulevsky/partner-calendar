@@ -16,13 +16,17 @@ export type Availability = {
   note: string | null;
 };
 
+/** Partner approval state of an event. New events start pending. */
+export type EventStatus = "pending" | "approved" | "declined";
+
 export type CoupleEvent = {
   id: number;
   title: string;
-  date: string; // YYYY-MM-DD
+  date: string | null; // YYYY-MM-DD; null = unscheduled idea (planning list)
   start_time: string | null; // HH:MM
   end_time: string | null; // HH:MM
   notes: string | null;
+  status: EventStatus;
   created_by: number;
   created_at: string;
   updated_at: string;

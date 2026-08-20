@@ -30,6 +30,7 @@ export default function MonthGrid({ days, month, users, availability, events, on
   }
   const eventsByDate = new Map<string, CoupleEvent[]>();
   for (const e of events) {
+    if (!e.date) continue; // unscheduled ideas don't appear on the grid
     const list = eventsByDate.get(e.date) ?? [];
     list.push(e);
     eventsByDate.set(e.date, list);
@@ -105,12 +106,19 @@ export default function MonthGrid({ days, month, users, availability, events, on
                 {dayEvents.slice(0, 3).map((e) => {
                   const creator = users.find((u) => u.id === e.created_by);
                   const pal = paletteFor(creator?.color ?? "violet");
+                  const statusCls =
+                    e.status === "pending"
+                      ? "opacity-60 italic"
+                      : e.status === "declined"
+                        ? "opacity-40 line-through"
+                        : "";
                   return (
                     <div
                       key={e.id}
-                      className={`truncate rounded px-1 py-0.5 text-[10px] leading-tight sm:text-[11px] ${pal.chip}`}
+                      className={`truncate rounded px-1 py-0.5 text-[10px] leading-tight sm:text-[11px] ${pal.chip} ${statusCls}`}
                     >
                       {e.start_time && <span className="hidden sm:inline">{e.start_time} </span>}
+                      {e.status === "pending" && "? "}
                       {e.title}
                     </div>
                   );

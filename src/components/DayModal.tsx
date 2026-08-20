@@ -6,6 +6,7 @@ import { availabilityLabel } from "@/lib/types";
 import { humanDate } from "@/lib/dates";
 import { paletteFor } from "@/lib/colors";
 import EventForm, { EventInput } from "./EventForm";
+import { ApprovalButtons, StatusBadge } from "./EventApproval";
 
 type Props = {
   date: string;
@@ -24,6 +25,7 @@ type Props = {
   onCreateEvent: (input: EventInput) => Promise<void>;
   onUpdateEvent: (id: number, input: EventInput) => Promise<void>;
   onDeleteEvent: (id: number) => Promise<void>;
+  onDecideEvent: (id: number, status: "approved" | "declined") => Promise<void>;
 };
 
 export default function DayModal({
@@ -37,6 +39,7 @@ export default function DayModal({
   onCreateEvent,
   onUpdateEvent,
   onDeleteEvent,
+  onDecideEvent,
 }: Props) {
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -192,10 +195,15 @@ export default function DayModal({
               return (
                 <li
                   key={e.id}
-                  className="flex items-start justify-between gap-2 rounded-xl border border-zinc-100 p-3"
+                  className={`flex items-start justify-between gap-2 rounded-xl border border-zinc-100 p-3 ${
+                    e.status === "declined" ? "opacity-60" : ""
+                  }`}
                 >
                   <div>
-                    <div className="text-sm font-medium text-zinc-800">{e.title}</div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-zinc-800">{e.title}</span>
+                      <StatusBadge event={e} users={users} />
+                    </div>
                     <div className="text-xs text-zinc-500">
                       {e.start_time ?? "all day"}
                       {e.end_time ? `–${e.end_time}` : ""}
@@ -204,7 +212,12 @@ export default function DayModal({
                     </div>
                     {e.notes && <div className="mt-1 text-xs text-zinc-500">{e.notes}</div>}
                   </div>
-                  <div className="flex shrink-0 gap-1">
+                  <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                    <ApprovalButtons
+                      event={e}
+                      activeUserId={activeUser.id}
+                      onDecide={onDecideEvent}
+                    />
                     <button
                       onClick={() => setEditingId(e.id)}
                       className="rounded-lg px-2 py-1 text-xs text-zinc-500 hover:bg-zinc-100"

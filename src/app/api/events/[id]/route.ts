@@ -14,22 +14,27 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
 
   const body = await req.json();
-  const { title, date, start_time, end_time, notes } = body as {
+  const { title, date, start_time, end_time, notes, status, acting_user_id } = body as {
     title?: string;
-    date?: string;
+    date?: string | null; // null unschedules the event back to the ideas list
     start_time?: string | null;
     end_time?: string | null;
     notes?: string | null;
+    status?: string; // approval decision; requires acting_user_id
+    acting_user_id?: number;
   };
 
   if (title !== undefined && !title.trim()) {
     return NextResponse.json({ error: "title cannot be empty" }, { status: 400 });
   }
-  if (date !== undefined && !DATE_RE.test(date)) {
+  if (date !== undefined && date !== null && !DATE_RE.test(date)) {
     return NextResponse.json({ error: "date must be YYYY-MM-DD" }, { status: 400 });
   }
   if ((start_time && !TIME_RE.test(start_time)) || (end_time && !TIME_RE.test(end_time))) {
     return NextResponse.json({ error: "times must be HH:MM" }, { status: 400 });
+  }
+  if (status !== undefined && !["pending", "approved", "declined"].includes(status)) {
+    return NextResponse.json({ error: "invalid status" }, { status: 400 });
   }
 
   const db = await getDb();
@@ -38,6 +43,19 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   );
   if (!existing) return NextResponse.json({ error: "not found" }, { status: 404 });
 
+  if (status !== undefined && status !== "pending") {
+    // Only the partner (not the creator) can approve or decline an event.
+    if (!acting_user_id) {
+      return NextResponse.json({ error: "acting_user_id required to change status" }, { status: 400 });
+    }
+    if (acting_user_id === Number(existing.created_by)) {
+      return NextResponse.json(
+        { error: "you can't approve or decline your own event" },
+        { status: 403 }
+      );
+    }
+  }
+
   const sets: string[] = [];
   const values: (string | number | null)[] = [];
   if (title !== undefined) { sets.push("title = ?"); values.push(title.trim()); }
@@ -45,6 +63,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (start_time !== undefined) { sets.push("start_time = ?"); values.push(start_time || null); }
   if (end_time !== undefined) { sets.push("end_time = ?"); values.push(end_time || null); }
   if (notes !== undefined) { sets.push("notes = ?"); values.push(notes?.trim() || null); }
+  if (status !== undefined) { sets.push("status = ?"); values.push(status); }
 
   if (sets.length > 0) {
     sets.push("updated_at = datetime('now')");

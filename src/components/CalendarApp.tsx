@@ -7,6 +7,7 @@ import { paletteFor } from "@/lib/colors";
 import MonthGrid from "./MonthGrid";
 import DayModal from "./DayModal";
 import EventList from "./EventList";
+import IdeasTab from "./IdeasTab";
 
 export default function CalendarApp() {
   const now = new Date();
@@ -17,6 +18,7 @@ export default function CalendarApp() {
   const [availability, setAvailability] = useState<Availability[]>([]);
   const [events, setEvents] = useState<CoupleEvent[]>([]);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [tab, setTab] = useState<"calendar" | "ideas">("calendar");
   const [loading, setLoading] = useState(true);
 
   const gridDays = useMemo(() => monthGridDays(year, month), [year, month]);
@@ -79,7 +81,7 @@ export default function CalendarApp() {
 
   async function createEvent(input: {
     title: string;
-    date: string;
+    date: string | null;
     start_time: string | null;
     end_time: string | null;
     notes: string | null;
@@ -94,18 +96,27 @@ export default function CalendarApp() {
 
   async function updateEvent(
     id: number,
-    input: {
+    input: Partial<{
       title: string;
-      date: string;
+      date: string | null;
       start_time: string | null;
       end_time: string | null;
       notes: string | null;
-    }
+    }>
   ) {
     await fetch(`/api/events/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
+    });
+    await refreshEvents();
+  }
+
+  async function decideEvent(id: number, status: "approved" | "declined") {
+    await fetch(`/api/events/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status, acting_user_id: activeUserId }),
     });
     await refreshEvents();
   }
@@ -128,6 +139,8 @@ export default function CalendarApp() {
   }
 
   const activeUser = users.find((u) => u.id === activeUserId);
+  const scheduled = events.filter((e) => e.date !== null);
+  const ideas = events.filter((e) => e.date === null);
 
   return (
     <div className="mx-auto max-w-5xl px-3 py-5 sm:px-4 sm:py-8">
@@ -168,6 +181,26 @@ export default function CalendarApp() {
         )}
       </header>
 
+      <div className="mb-4 flex rounded-xl border border-zinc-200 bg-white p-1 shadow-sm">
+        {(
+          [
+            ["calendar", "📅 Calendar"],
+            ["ideas", `💡 Ideas${ideas.length ? ` (${ideas.length})` : ""}`],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className={`flex-1 rounded-lg px-4 py-1.5 text-sm font-medium transition ${
+              tab === key ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "calendar" && (
       <div className="mb-4 flex flex-wrap items-center justify-between gap-y-2">
         <div className="flex items-center gap-1">
           <button
@@ -202,27 +235,42 @@ export default function CalendarApp() {
           <span className="text-zinc-400">bar halves = 1st / 2nd half of day</span>
         </div>
       </div>
+      )}
 
       {loading ? (
         <div className="py-20 text-center text-zinc-400">Loading…</div>
+      ) : tab === "calendar" ? (
+        <>
+          <MonthGrid
+            days={gridDays}
+            month={month}
+            users={users}
+            availability={availability}
+            events={scheduled}
+            onSelectDay={setSelectedDate}
+          />
+
+          <EventList
+            events={scheduled}
+            users={users}
+            activeUserId={activeUserId}
+            onUpdate={updateEvent}
+            onDelete={deleteEvent}
+            onDecide={decideEvent}
+            onSelectDay={setSelectedDate}
+          />
+        </>
       ) : (
-        <MonthGrid
-          days={gridDays}
-          month={month}
+        <IdeasTab
+          ideas={ideas}
           users={users}
-          availability={availability}
-          events={events}
-          onSelectDay={setSelectedDate}
+          activeUserId={activeUserId}
+          onCreate={createEvent}
+          onUpdate={updateEvent}
+          onDelete={deleteEvent}
+          onDecide={decideEvent}
         />
       )}
-
-      <EventList
-        events={events}
-        users={users}
-        onUpdate={updateEvent}
-        onDelete={deleteEvent}
-        onSelectDay={setSelectedDate}
-      />
 
       {selectedDate && activeUser && (
         <DayModal
@@ -236,6 +284,7 @@ export default function CalendarApp() {
           onCreateEvent={createEvent}
           onUpdateEvent={updateEvent}
           onDeleteEvent={deleteEvent}
+          onDecideEvent={decideEvent}
         />
       )}
     </div>

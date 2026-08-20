@@ -39,10 +39,11 @@ async function init(db: Client): Promise<void> {
       `CREATE TABLE IF NOT EXISTS events (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT NOT NULL,
-        date TEXT NOT NULL,            -- YYYY-MM-DD (local)
+        date TEXT,                     -- YYYY-MM-DD (local), NULL = unscheduled idea
         start_time TEXT,               -- HH:MM, optional
         end_time TEXT,                 -- HH:MM, optional
         notes TEXT,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','declined')),
         created_by INTEGER NOT NULL REFERENCES users(id),
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -75,6 +76,36 @@ async function init(db: Client): Promise<void> {
         `DROP TABLE availability`,
         `ALTER TABLE availability_new RENAME TO availability`,
         `CREATE INDEX IF NOT EXISTS idx_availability_date ON availability(date)`,
+      ],
+      "write"
+    );
+  }
+
+  // Migrate pre-approval schema (no `status` column, NOT NULL date) to the
+  // nullable-date + status schema. Existing events count as already approved.
+  const preApproval = await db.execute(
+    "SELECT COUNT(*) AS n FROM pragma_table_info('events') WHERE name = 'status'"
+  );
+  if (Number(preApproval.rows[0].n) === 0) {
+    await db.batch(
+      [
+        `CREATE TABLE events_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          title TEXT NOT NULL,
+          date TEXT,
+          start_time TEXT,
+          end_time TEXT,
+          notes TEXT,
+          status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','declined')),
+          created_by INTEGER NOT NULL REFERENCES users(id),
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )`,
+        `INSERT INTO events_new (id, title, date, start_time, end_time, notes, status, created_by, created_at, updated_at)
+         SELECT id, title, date, start_time, end_time, notes, 'approved', created_by, created_at, updated_at FROM events`,
+        `DROP TABLE events`,
+        `ALTER TABLE events_new RENAME TO events`,
+        `CREATE INDEX IF NOT EXISTS idx_events_date ON events(date)`,
       ],
       "write"
     );

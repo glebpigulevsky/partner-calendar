@@ -5,7 +5,7 @@ import type { CoupleEvent } from "@/lib/types";
 
 export type EventInput = {
   title: string;
-  date: string;
+  date: string | null;
   start_time: string | null;
   end_time: string | null;
   notes: string | null;
@@ -14,11 +14,13 @@ export type EventInput = {
 type Props = {
   initial?: CoupleEvent;
   defaultDate?: string;
+  /** When true, the date can be left empty — the event becomes an unscheduled idea. */
+  dateOptional?: boolean;
   onSubmit: (input: EventInput) => Promise<void> | void;
   onCancel: () => void;
 };
 
-export default function EventForm({ initial, defaultDate, onSubmit, onCancel }: Props) {
+export default function EventForm({ initial, defaultDate, dateOptional, onSubmit, onCancel }: Props) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [date, setDate] = useState(initial?.date ?? defaultDate ?? "");
   const [startTime, setStartTime] = useState(initial?.start_time ?? "");
@@ -28,12 +30,12 @@ export default function EventForm({ initial, defaultDate, onSubmit, onCancel }: 
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim() || !date) return;
+    if (!title.trim() || (!date && !dateOptional)) return;
     setSaving(true);
     try {
       await onSubmit({
         title: title.trim(),
-        date,
+        date: date || null,
         start_time: startTime || null,
         end_time: endTime || null,
         notes: notes.trim() || null,
@@ -61,7 +63,8 @@ export default function EventForm({ initial, defaultDate, onSubmit, onCancel }: 
           className={`${input} col-span-2`}
           value={date}
           onChange={(e) => setDate(e.target.value)}
-          required
+          required={!dateOptional}
+          title={dateOptional ? "Date (optional — leave empty to keep it as an idea)" : "Date"}
         />
         <input
           type="time"
@@ -95,7 +98,7 @@ export default function EventForm({ initial, defaultDate, onSubmit, onCancel }: 
         </button>
         <button
           type="submit"
-          disabled={saving || !title.trim() || !date}
+          disabled={saving || !title.trim() || (!date && !dateOptional)}
           className="rounded-lg bg-zinc-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-40"
         >
           {saving ? "Saving…" : initial ? "Save changes" : "Add event"}

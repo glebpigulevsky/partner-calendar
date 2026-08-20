@@ -5,22 +5,33 @@ import type { CoupleEvent, User } from "@/lib/types";
 import { shortDate, todayYmd } from "@/lib/dates";
 import { paletteFor } from "@/lib/colors";
 import EventForm, { EventInput } from "./EventForm";
+import { ApprovalButtons, StatusBadge } from "./EventApproval";
 
 type Props = {
-  events: CoupleEvent[];
+  events: CoupleEvent[]; // scheduled events only (date set)
   users: User[];
+  activeUserId: number;
   onUpdate: (id: number, input: EventInput) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
+  onDecide: (id: number, status: "approved" | "declined") => Promise<void>;
   onSelectDay: (date: string) => void;
 };
 
-export default function EventList({ events, users, onUpdate, onDelete, onSelectDay }: Props) {
+export default function EventList({
+  events,
+  users,
+  activeUserId,
+  onUpdate,
+  onDelete,
+  onDecide,
+  onSelectDay,
+}: Props) {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [showPast, setShowPast] = useState(false);
   const today = todayYmd();
 
-  const upcoming = events.filter((e) => e.date >= today);
-  const past = events.filter((e) => e.date < today).reverse();
+  const upcoming = events.filter((e) => e.date && e.date >= today);
+  const past = events.filter((e) => e.date && e.date < today).reverse();
   const shown = showPast ? past : upcoming;
 
   return (
@@ -63,16 +74,21 @@ export default function EventList({ events, users, onUpdate, onDelete, onSelectD
             return (
               <li
                 key={e.id}
-                className="flex items-center justify-between gap-2 rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm sm:gap-3 sm:p-4"
+                className={`flex items-center justify-between gap-2 rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm sm:gap-3 sm:p-4 ${
+                  e.status === "declined" ? "opacity-60" : ""
+                }`}
               >
                 <button
-                  onClick={() => onSelectDay(e.date)}
+                  onClick={() => e.date && onSelectDay(e.date)}
                   className="min-w-0 flex-1 text-left"
                   title="Open this day"
                 >
-                  <div className="truncate font-medium text-zinc-800">{e.title}</div>
+                  <div className="flex items-center gap-2">
+                    <span className="truncate font-medium text-zinc-800">{e.title}</span>
+                    <StatusBadge event={e} users={users} />
+                  </div>
                   <div className="text-sm text-zinc-500">
-                    {shortDate(e.date)}
+                    {e.date ? shortDate(e.date) : "unscheduled"}
                     {e.start_time ? ` · ${e.start_time}` : ""}
                     {e.end_time ? `–${e.end_time}` : ""}
                     {" · "}
@@ -80,7 +96,8 @@ export default function EventList({ events, users, onUpdate, onDelete, onSelectD
                   </div>
                   {e.notes && <div className="mt-0.5 truncate text-sm text-zinc-400">{e.notes}</div>}
                 </button>
-                <div className="flex shrink-0 gap-1">
+                <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                  <ApprovalButtons event={e} activeUserId={activeUserId} onDecide={onDecide} />
                   <button
                     onClick={() => setEditingId(e.id)}
                     className="rounded-lg border border-zinc-200 px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-50"
