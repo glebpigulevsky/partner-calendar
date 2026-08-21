@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, rows, firstRow } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
 
 // GET /api/events?start=&end=  (both optional; defaults to everything)
 export async function GET(req: NextRequest) {
+  if (!(await getSessionUser())) {
+    return NextResponse.json({ error: "not signed in" }, { status: 401 });
+  }
   const { searchParams } = new URL(req.url);
   const start = searchParams.get("start");
   const end = searchParams.get("end");
@@ -21,21 +25,24 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(rows(res));
 }
 
-// POST /api/events  { title, date?, start_time?, end_time?, notes?, created_by }
+// POST /api/events  { title, date?, start_time?, end_time?, notes? }
 // date is optional: without one the event is an unscheduled idea (planning list).
+// The creator is the signed-in user.
 export async function POST(req: NextRequest) {
+  const me = await getSessionUser();
+  if (!me) return NextResponse.json({ error: "not signed in" }, { status: 401 });
+
   const body = await req.json();
-  const { title, date, start_time, end_time, notes, created_by } = body as {
+  const { title, date, start_time, end_time, notes } = body as {
     title?: string;
     date?: string | null;
     start_time?: string | null;
     end_time?: string | null;
     notes?: string | null;
-    created_by?: number;
   };
 
-  if (!title?.trim() || !created_by) {
-    return NextResponse.json({ error: "title and created_by required" }, { status: 400 });
+  if (!title?.trim()) {
+    return NextResponse.json({ error: "title required" }, { status: 400 });
   }
   if (date && !DATE_RE.test(date)) {
     return NextResponse.json({ error: "date must be YYYY-MM-DD" }, { status: 400 });
@@ -54,7 +61,7 @@ export async function POST(req: NextRequest) {
       start_time || null,
       end_time || null,
       notes?.trim() || null,
-      created_by,
+      me.id,
     ],
   });
 

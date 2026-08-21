@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, firstRow } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
@@ -7,6 +8,9 @@ const TIME_RE = /^\d{2}:\d{2}$/;
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: NextRequest, { params }: Params) {
+  const me = await getSessionUser();
+  if (!me) return NextResponse.json({ error: "not signed in" }, { status: 401 });
+
   const { id } = await params;
   const eventId = Number(id);
   if (!Number.isInteger(eventId)) {
@@ -14,14 +18,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
 
   const body = await req.json();
-  const { title, date, start_time, end_time, notes, status, acting_user_id } = body as {
+  const { title, date, start_time, end_time, notes, status } = body as {
     title?: string;
     date?: string | null; // null unschedules the event back to the ideas list
     start_time?: string | null;
     end_time?: string | null;
     notes?: string | null;
-    status?: string; // approval decision; requires acting_user_id
-    acting_user_id?: number;
+    status?: string; // approval decision, made by the signed-in user
   };
 
   if (title !== undefined && !title.trim()) {
@@ -45,10 +48,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
   if (status !== undefined && status !== "pending") {
     // Only the partner (not the creator) can approve or decline an event.
-    if (!acting_user_id) {
-      return NextResponse.json({ error: "acting_user_id required to change status" }, { status: 400 });
-    }
-    if (acting_user_id === Number(existing.created_by)) {
+    if (me.id === Number(existing.created_by)) {
       return NextResponse.json(
         { error: "you can't approve or decline your own event" },
         { status: 403 }
@@ -80,6 +80,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 }
 
 export async function DELETE(_req: NextRequest, { params }: Params) {
+  if (!(await getSessionUser())) {
+    return NextResponse.json({ error: "not signed in" }, { status: 401 });
+  }
   const { id } = await params;
   const eventId = Number(id);
   if (!Number.isInteger(eventId)) {

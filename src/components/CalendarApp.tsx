@@ -1,25 +1,29 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Availability, CoupleEvent, HalfDayStatus, User } from "@/lib/types";
+import type { Availability, CoupleEvent, HalfDayStatus, Me, User } from "@/lib/types";
 import { monthGridDays, monthLabel, ymd } from "@/lib/dates";
 import { paletteFor } from "@/lib/colors";
 import MonthGrid from "./MonthGrid";
 import DayModal from "./DayModal";
 import EventList from "./EventList";
 import IdeasTab from "./IdeasTab";
+import AuthScreen from "./AuthScreen";
+import NameSetup from "./NameSetup";
 
 export default function CalendarApp() {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
+  const [me, setMe] = useState<Me | null | undefined>(undefined); // undefined = checking session
   const [users, setUsers] = useState<User[]>([]);
-  const [activeUserId, setActiveUserId] = useState<number>(1);
   const [availability, setAvailability] = useState<Availability[]>([]);
   const [events, setEvents] = useState<CoupleEvent[]>([]);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [tab, setTab] = useState<"calendar" | "ideas">("calendar");
   const [loading, setLoading] = useState(true);
+
+  const signedIn = Boolean(me?.onboarded);
 
   const gridDays = useMemo(() => monthGridDays(year, month), [year, month]);
   const gridStart = ymd(gridDays[0]);
@@ -36,36 +40,47 @@ export default function CalendarApp() {
   }, []);
 
   useEffect(() => {
-    const saved = localStorage.getItem("activeUserId");
-    if (saved) setActiveUserId(Number(saved));
-    fetch("/api/users")
-      .then((r) => r.json())
-      .then(setUsers);
+    fetch("/api/auth/me").then(async (r) => setMe(r.ok ? await r.json() : null));
   }, []);
 
   useEffect(() => {
-    Promise.all([refreshAvailability(), refreshEvents()]).finally(() => setLoading(false));
-  }, [refreshAvailability, refreshEvents]);
+    if (!signedIn) return;
+    fetch("/api/users")
+      .then((r) => r.json())
+      .then(setUsers);
+  }, [signedIn]);
 
-  function switchUser(id: number) {
-    setActiveUserId(id);
-    localStorage.setItem("activeUserId", String(id));
+  useEffect(() => {
+    if (!signedIn) return;
+    Promise.all([refreshAvailability(), refreshEvents()]).finally(() => setLoading(false));
+  }, [signedIn, refreshAvailability, refreshEvents]);
+
+  async function signOut() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setMe(null);
+    setUsers([]);
+    setAvailability([]);
+    setEvents([]);
+    setLoading(true);
   }
 
-  async function renameUser(id: number, name: string) {
+  async function renameUser(name: string) {
     const res = await fetch("/api/users", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, name }),
+      body: JSON.stringify({ name }),
     });
     if (res.ok) {
       const updated: User = await res.json();
-      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? { ...u, ...updated } : u)));
+      setMe((m) => (m ? { ...m, name: updated.name } : m));
     }
   }
 
+  // The signature keeps userId for DayModal's sake; the API always writes the
+  // signed-in user's availability.
   async function setDayAvailability(
-    userId: number,
+    _userId: number,
     date: string,
     am: HalfDayStatus,
     pm: HalfDayStatus,
@@ -74,7 +89,7 @@ export default function CalendarApp() {
     await fetch("/api/availability", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user_id: userId, date, am, pm, note: note ?? null }),
+      body: JSON.stringify({ date, am, pm, note: note ?? null }),
     });
     await refreshAvailability();
   }
@@ -89,7 +104,7 @@ export default function CalendarApp() {
     await fetch("/api/events", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...input, created_by: activeUserId }),
+      body: JSON.stringify(input),
     });
     await refreshEvents();
   }
@@ -116,7 +131,7 @@ export default function CalendarApp() {
     await fetch(`/api/events/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status, acting_user_id: activeUserId }),
+      body: JSON.stringify({ status }),
     });
     await refreshEvents();
   }
@@ -138,7 +153,18 @@ export default function CalendarApp() {
     setMonth(d.getMonth());
   }
 
-  const activeUser = users.find((u) => u.id === activeUserId);
+  if (me === undefined) {
+    return <div className="py-24 text-center text-zinc-400">Loading…</div>;
+  }
+  if (me === null) {
+    return <AuthScreen onSignedIn={setMe} />;
+  }
+  if (!me.onboarded) {
+    return <NameSetup me={me} onDone={setMe} />;
+  }
+
+  const activeUser: User = users.find((u) => u.id === me.id) ?? me;
+  const myPal = paletteFor(activeUser.color);
   const scheduled = events.filter((e) => e.date !== null);
   const ideas = events.filter((e) => e.date === null);
 
@@ -152,33 +178,39 @@ export default function CalendarApp() {
           </p>
         </div>
 
-        {users.length > 0 && (
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-zinc-500">I am:</span>
-            <div className="flex rounded-full border border-zinc-200 bg-white p-1 shadow-sm">
-              {users.map((u) => {
-                const pal = paletteFor(u.color);
-                const active = u.id === activeUserId;
-                return (
-                  <button
-                    key={u.id}
-                    onClick={() => switchUser(u.id)}
-                    onDoubleClick={() => {
-                      const name = prompt("Rename to:", u.name);
-                      if (name?.trim()) renameUser(u.id, name.trim());
-                    }}
-                    title="Double-click to rename"
-                    className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                      active ? pal.activeBg : "text-zinc-600 hover:bg-zinc-100"
-                    }`}
-                  >
-                    {u.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        <div className="flex items-center gap-3">
+          <button
+            onDoubleClick={() => {
+              const name = prompt("Rename to:", activeUser.name);
+              if (name?.trim()) renameUser(name.trim());
+            }}
+            title="Double-click to rename"
+            className="flex items-center gap-2 rounded-full border border-zinc-200 bg-white py-1 pl-1 pr-4 shadow-sm"
+          >
+            {activeUser.picture ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={activeUser.picture}
+                alt=""
+                className="h-7 w-7 rounded-full"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <span
+                className={`flex h-7 w-7 items-center justify-center rounded-full text-sm text-white ${myPal.dot}`}
+              >
+                {activeUser.name.charAt(0).toUpperCase()}
+              </span>
+            )}
+            <span className={`text-sm font-medium ${myPal.text}`}>{activeUser.name}</span>
+          </button>
+          <button
+            onClick={signOut}
+            className="text-sm text-zinc-500 underline-offset-2 hover:underline"
+          >
+            Sign out
+          </button>
+        </div>
       </header>
 
       <div className="mb-4 flex rounded-xl border border-zinc-200 bg-white p-1 shadow-sm">
@@ -253,7 +285,7 @@ export default function CalendarApp() {
           <EventList
             events={scheduled}
             users={users}
-            activeUserId={activeUserId}
+            activeUserId={me.id}
             onUpdate={updateEvent}
             onDelete={deleteEvent}
             onDecide={decideEvent}
@@ -264,7 +296,7 @@ export default function CalendarApp() {
         <IdeasTab
           ideas={ideas}
           users={users}
-          activeUserId={activeUserId}
+          activeUserId={me.id}
           onCreate={createEvent}
           onUpdate={updateEvent}
           onDelete={deleteEvent}

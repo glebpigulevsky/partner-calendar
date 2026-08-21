@@ -24,7 +24,18 @@ async function init(db: Client): Promise<void> {
       `CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY,
         name TEXT NOT NULL,
-        color TEXT NOT NULL
+        color TEXT NOT NULL,
+        email TEXT,                    -- Google account email; NULL for guests / unclaimed slots
+        google_sub TEXT,               -- Google account id; NULL for guests / unclaimed slots
+        picture TEXT,                  -- avatar URL from Google
+        is_guest INTEGER NOT NULL DEFAULT 0,
+        onboarded INTEGER NOT NULL DEFAULT 0  -- 1 once the user has chosen their name
+      )`,
+      `CREATE TABLE IF NOT EXISTS sessions (
+        token TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        expires_at TEXT NOT NULL
       )`,
       `CREATE TABLE IF NOT EXISTS availability (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -110,6 +121,24 @@ async function init(db: Client): Promise<void> {
       "write"
     );
   }
+
+  // Migrate pre-auth users table (only id/name/color) by adding account columns.
+  const userCols = await db.execute("SELECT name FROM pragma_table_info('users')");
+  const have = new Set(userCols.rows.map((r) => String(r.name)));
+  const addCols: string[] = [];
+  if (!have.has("email")) addCols.push("ALTER TABLE users ADD COLUMN email TEXT");
+  if (!have.has("google_sub")) addCols.push("ALTER TABLE users ADD COLUMN google_sub TEXT");
+  if (!have.has("picture")) addCols.push("ALTER TABLE users ADD COLUMN picture TEXT");
+  if (!have.has("is_guest")) addCols.push("ALTER TABLE users ADD COLUMN is_guest INTEGER NOT NULL DEFAULT 0");
+  if (!have.has("onboarded")) addCols.push("ALTER TABLE users ADD COLUMN onboarded INTEGER NOT NULL DEFAULT 0");
+  if (addCols.length > 0) await db.batch(addCols, "write");
+  await db.batch(
+    [
+      `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email IS NOT NULL`,
+    ],
+    "write"
+  );
 
   const res = await db.execute("SELECT COUNT(*) AS n FROM users");
   if (Number(res.rows[0].n) === 0) {

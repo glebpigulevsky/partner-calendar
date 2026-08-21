@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, rows, firstRow } from "@/lib/db";
+import { getSessionUser } from "@/lib/auth";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // GET /api/availability?start=YYYY-MM-DD&end=YYYY-MM-DD
 export async function GET(req: NextRequest) {
+  if (!(await getSessionUser())) {
+    return NextResponse.json({ error: "not signed in" }, { status: 401 });
+  }
   const { searchParams } = new URL(req.url);
   const start = searchParams.get("start");
   const end = searchParams.get("end");
@@ -19,20 +23,23 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(rows(res));
 }
 
-// PUT /api/availability  { user_id, date, am, pm, note? }
+// PUT /api/availability  { date, am, pm, note? } — sets the signed-in user's availability.
 // am/pm: 'free' | 'busy' | null (null = unset). Both null clears the entry.
 export async function PUT(req: NextRequest) {
+  const me = await getSessionUser();
+  if (!me) return NextResponse.json({ error: "not signed in" }, { status: 401 });
+
   const body = await req.json();
-  const { user_id, date, am, pm, note } = body as {
-    user_id?: number;
+  const { date, am, pm, note } = body as {
     date?: string;
     am?: "free" | "busy" | null;
     pm?: "free" | "busy" | null;
     note?: string | null;
   };
+  const user_id = me.id;
 
-  if (!user_id || !date || !DATE_RE.test(date)) {
-    return NextResponse.json({ error: "user_id and date (YYYY-MM-DD) required" }, { status: 400 });
+  if (!date || !DATE_RE.test(date)) {
+    return NextResponse.json({ error: "date (YYYY-MM-DD) required" }, { status: 400 });
   }
   const valid = (v: unknown) => v === "free" || v === "busy" || v === null || v === undefined;
   if (!valid(am) || !valid(pm)) {

@@ -2,6 +2,14 @@ export type User = {
   id: number;
   name: string;
   color: string; // tailwind hue key: "violet" | "rose"
+  picture?: string | null; // Google avatar URL
+};
+
+/** The signed-in user, as returned by /api/auth/me. */
+export type Me = User & {
+  email: string | null;
+  is_guest: number; // sqlite boolean (0/1)
+  onboarded: number; // 0 until the user has confirmed their name
 };
 
 /** Status of one half of a day. null = not set. */
