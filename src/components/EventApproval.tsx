@@ -7,14 +7,14 @@ export function StatusBadge({ event, users }: { event: CoupleEvent; users: User[
   if (event.status === "approved") return null;
   if (event.status === "declined") {
     return (
-      <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-medium text-rose-600">
+      <span className="shrink-0 whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-medium text-rose-600">
         declined
       </span>
     );
   }
   const partner = users.find((u) => u.id !== event.created_by);
   return (
-    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+    <span className="shrink-0 whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700">
       waiting for {partner?.name ?? "partner"}
     </span>
   );

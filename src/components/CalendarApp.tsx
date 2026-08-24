@@ -169,7 +169,9 @@ export default function CalendarApp() {
   const ideas = events.filter((e) => e.date === null);
 
   return (
-    <div className="mx-auto max-w-5xl px-3 py-5 sm:px-4 sm:py-8">
+    // min-w-0: the flex-col body would otherwise size this to its content's
+    // min-content width, overflowing narrow screens instead of truncating
+    <div className="mx-auto w-full min-w-0 max-w-5xl px-3 py-5 sm:px-4 sm:py-8">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-zinc-900 sm:text-2xl">Our Calendar</h1>

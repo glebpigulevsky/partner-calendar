@@ -31,7 +31,7 @@ export default function IdeasTab({
 
   return (
     <section>
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold text-zinc-800">Ideas</h2>
           <p className="text-sm text-zinc-500">
@@ -90,8 +90,8 @@ export default function IdeasTab({
                 key={e.id}
                 className="rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm sm:p-4"
               >
-                <div className="flex items-center justify-between gap-2 sm:gap-3">
-                  <div className="min-w-0 flex-1">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  <div className="min-w-0 sm:flex-1">
                     <div className="flex items-center gap-2">
                       <span className="truncate font-medium text-zinc-800">{e.title}</span>
                       <StatusBadge event={e} users={users} />
@@ -101,7 +101,7 @@ export default function IdeasTab({
                     </div>
                     {e.notes && <div className="mt-0.5 truncate text-sm text-zinc-400">{e.notes}</div>}
                   </div>
-                  <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                  <div className="flex flex-wrap gap-1 sm:justify-end">
                     <ApprovalButtons event={e} activeUserId={activeUserId} onDecide={onDecide} />
                     <button
                       onClick={() => setSchedulingId(schedulingId === e.id ? null : e.id)}
@@ -126,7 +126,7 @@ export default function IdeasTab({
                   </div>
                 </div>
                 {schedulingId === e.id && (
-                  <div className="mt-3 flex items-center gap-2 border-t border-zinc-100 pt-3">
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3">
                     <label className="text-sm text-zinc-500" htmlFor={`schedule-${e.id}`}>
                       Pick a day:
                     </label>

@@ -74,13 +74,13 @@ export default function EventList({
             return (
               <li
                 key={e.id}
-                className={`flex items-center justify-between gap-2 rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm sm:gap-3 sm:p-4 ${
+                className={`flex flex-col gap-2 rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4 ${
                   e.status === "declined" ? "opacity-60" : ""
                 }`}
               >
                 <button
                   onClick={() => e.date && onSelectDay(e.date)}
-                  className="min-w-0 flex-1 text-left"
+                  className="min-w-0 text-left sm:flex-1"
                   title="Open this day"
                 >
                   <div className="flex items-center gap-2">
@@ -96,7 +96,7 @@ export default function EventList({
                   </div>
                   {e.notes && <div className="mt-0.5 truncate text-sm text-zinc-400">{e.notes}</div>}
                 </button>
-                <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                <div className="flex flex-wrap gap-1 sm:justify-end">
                   <ApprovalButtons event={e} activeUserId={activeUserId} onDecide={onDecide} />
                   <button
                     onClick={() => setEditingId(e.id)}

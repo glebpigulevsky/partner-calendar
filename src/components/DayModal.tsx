@@ -195,11 +195,11 @@ export default function DayModal({
               return (
                 <li
                   key={e.id}
-                  className={`flex items-start justify-between gap-2 rounded-xl border border-zinc-100 p-3 ${
+                  className={`flex flex-col gap-2 rounded-xl border border-zinc-100 p-3 sm:flex-row sm:items-start sm:justify-between ${
                     e.status === "declined" ? "opacity-60" : ""
                   }`}
                 >
-                  <div>
+                  <div className="min-w-0 sm:flex-1">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium text-zinc-800">{e.title}</span>
                       <StatusBadge event={e} users={users} />
@@ -212,7 +212,7 @@ export default function DayModal({
                     </div>
                     {e.notes && <div className="mt-1 text-xs text-zinc-500">{e.notes}</div>}
                   </div>
-                  <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                  <div className="flex flex-wrap items-center gap-1 sm:justify-end">
                     <ApprovalButtons
                       event={e}
                       activeUserId={activeUser.id}
