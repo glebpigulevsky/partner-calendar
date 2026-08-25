@@ -5,7 +5,8 @@ import type { CoupleEvent, User } from "@/lib/types";
 import { shortDate, todayYmd } from "@/lib/dates";
 import { paletteFor } from "@/lib/colors";
 import EventForm, { EventInput } from "./EventForm";
-import { ApprovalButtons, StatusBadge } from "./EventApproval";
+import { ApprovalButtons, StatusBadge, type DecideStatus } from "./EventApproval";
+import Linkified from "./Linkified";
 
 type Props = {
   events: CoupleEvent[]; // scheduled events only (date set)
@@ -13,7 +14,7 @@ type Props = {
   activeUserId: number;
   onUpdate: (id: number, input: EventInput) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
-  onDecide: (id: number, status: "approved" | "declined") => Promise<void>;
+  onDecide: (id: number, status: DecideStatus) => Promise<void>;
   onSelectDay: (date: string) => void;
 };
 
@@ -78,24 +79,30 @@ export default function EventList({
                   e.status === "declined" ? "opacity-60" : ""
                 }`}
               >
-                <button
-                  onClick={() => e.date && onSelectDay(e.date)}
-                  className="min-w-0 text-left sm:flex-1"
-                  title="Open this day"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="truncate font-medium text-zinc-800">{e.title}</span>
-                    <StatusBadge event={e} users={users} />
-                  </div>
-                  <div className="text-sm text-zinc-500">
-                    {e.date ? shortDate(e.date) : "unscheduled"}
-                    {e.start_time ? ` · ${e.start_time}` : ""}
-                    {e.end_time ? `–${e.end_time}` : ""}
-                    {" · "}
-                    <span className={pal.text}>by {creator?.name ?? "?"}</span>
-                  </div>
-                  {e.notes && <div className="mt-0.5 truncate text-sm text-zinc-400">{e.notes}</div>}
-                </button>
+                <div className="min-w-0 sm:flex-1">
+                  <button
+                    onClick={() => e.date && onSelectDay(e.date)}
+                    className="block w-full text-left"
+                    title="Open this day"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="truncate font-medium text-zinc-800">{e.title}</span>
+                      <StatusBadge event={e} users={users} />
+                    </div>
+                    <div className="text-sm text-zinc-500">
+                      {e.date ? shortDate(e.date) : "unscheduled"}
+                      {e.start_time ? ` · ${e.start_time}` : ""}
+                      {e.end_time ? `–${e.end_time}` : ""}
+                      {" · "}
+                      <span className={pal.text}>by {creator?.name ?? "?"}</span>
+                    </div>
+                  </button>
+                  {e.notes && (
+                    <div className="mt-0.5 break-words text-sm text-zinc-400">
+                      <Linkified text={e.notes} />
+                    </div>
+                  )}
+                </div>
                 <div className="flex flex-wrap gap-1 sm:justify-end">
                   <ApprovalButtons event={e} activeUserId={activeUserId} onDecide={onDecide} />
                   <button

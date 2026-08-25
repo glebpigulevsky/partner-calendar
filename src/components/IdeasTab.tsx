@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import type { CoupleEvent, User } from "@/lib/types";
 import { paletteFor } from "@/lib/colors";
 import EventForm, { EventInput } from "./EventForm";
-import { ApprovalButtons, StatusBadge } from "./EventApproval";
+import { ApprovalButtons, StatusBadge, type DecideStatus } from "./EventApproval";
+import Linkified from "./Linkified";
 
 type Props = {
   ideas: CoupleEvent[]; // events without a date
@@ -13,7 +15,7 @@ type Props = {
   onCreate: (input: EventInput) => Promise<void>;
   onUpdate: (id: number, input: Partial<EventInput>) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
-  onDecide: (id: number, status: "approved" | "declined") => Promise<void>;
+  onDecide: (id: number, status: DecideStatus) => Promise<void>;
 };
 
 export default function IdeasTab({
@@ -92,14 +94,23 @@ export default function IdeasTab({
               >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                   <div className="min-w-0 sm:flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate font-medium text-zinc-800">{e.title}</span>
-                      <StatusBadge event={e} users={users} />
-                    </div>
-                    <div className="text-sm text-zinc-500">
-                      <span className={pal.text}>by {creator?.name ?? "?"}</span>
-                    </div>
-                    {e.notes && <div className="mt-0.5 truncate text-sm text-zinc-400">{e.notes}</div>}
+                    <Link href={`/ideas/${e.id}`} className="block" title="Open discussion">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-medium text-zinc-800">{e.title}</span>
+                        <StatusBadge event={e} users={users} />
+                      </div>
+                      <div className="text-sm text-zinc-500">
+                        <span className={pal.text}>by {creator?.name ?? "?"}</span>
+                        <span className="ml-2 text-zinc-400">
+                          💬 {e.comment_count ?? 0}
+                        </span>
+                      </div>
+                    </Link>
+                    {e.notes && (
+                      <div className="mt-0.5 break-words text-sm text-zinc-400">
+                        <Linkified text={e.notes} />
+                      </div>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-1 sm:justify-end">
                     <ApprovalButtons event={e} activeUserId={activeUserId} onDecide={onDecide} />

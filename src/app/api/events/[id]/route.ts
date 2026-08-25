@@ -7,6 +7,23 @@ const TIME_RE = /^\d{2}:\d{2}$/;
 
 type Params = { params: Promise<{ id: string }> };
 
+export async function GET(_req: NextRequest, { params }: Params) {
+  if (!(await getSessionUser())) {
+    return NextResponse.json({ error: "not signed in" }, { status: 401 });
+  }
+  const { id } = await params;
+  const eventId = Number(id);
+  if (!Number.isInteger(eventId)) {
+    return NextResponse.json({ error: "invalid id" }, { status: 400 });
+  }
+  const db = await getDb();
+  const row = firstRow(
+    await db.execute({ sql: "SELECT * FROM events WHERE id = ?", args: [eventId] })
+  );
+  if (!row) return NextResponse.json({ error: "not found" }, { status: 404 });
+  return NextResponse.json(row);
+}
+
 export async function PATCH(req: NextRequest, { params }: Params) {
   const me = await getSessionUser();
   if (!me) return NextResponse.json({ error: "not signed in" }, { status: 401 });
@@ -89,6 +106,8 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "invalid id" }, { status: 400 });
   }
   const db = await getDb();
+  // sqlite foreign-key cascades aren't enforced by default, so clean up explicitly
+  await db.execute({ sql: "DELETE FROM event_comments WHERE event_id = ?", args: [eventId] });
   const result = await db.execute({ sql: "DELETE FROM events WHERE id = ?", args: [eventId] });
   if (result.rowsAffected === 0) {
     return NextResponse.json({ error: "not found" }, { status: 404 });

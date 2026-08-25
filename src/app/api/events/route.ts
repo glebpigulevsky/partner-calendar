@@ -15,13 +15,16 @@ export async function GET(req: NextRequest) {
   const end = searchParams.get("end");
   const db = await getDb();
 
+  const select = `SELECT events.*,
+      (SELECT COUNT(*) FROM event_comments ec WHERE ec.event_id = events.id) AS comment_count
+    FROM events`;
   const res =
     start && end
       ? await db.execute({
-          sql: "SELECT * FROM events WHERE date >= ? AND date <= ? ORDER BY date, start_time IS NULL, start_time",
+          sql: `${select} WHERE date >= ? AND date <= ? ORDER BY date, start_time IS NULL, start_time`,
           args: [start, end],
         })
-      : await db.execute("SELECT * FROM events ORDER BY date, start_time IS NULL, start_time");
+      : await db.execute(`${select} ORDER BY date, start_time IS NULL, start_time`);
   return NextResponse.json(rows(res));
 }
 

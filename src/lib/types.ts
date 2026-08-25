@@ -38,6 +38,16 @@ export type CoupleEvent = {
   created_by: number;
   created_at: string;
   updated_at: string;
+  comment_count?: number; // included by GET /api/events
+};
+
+/** A message in an event's discussion thread. */
+export type EventComment = {
+  id: number;
+  event_id: number;
+  user_id: number;
+  body: string;
+  created_at: string; // UTC "YYYY-MM-DD HH:MM:SS"
 };
 
 /** Human label for a day's availability, e.g. "free first half". */

@@ -127,7 +127,7 @@ export default function CalendarApp() {
     await refreshEvents();
   }
 
-  async function decideEvent(id: number, status: "approved" | "declined") {
+  async function decideEvent(id: number, status: "approved" | "declined" | "pending") {
     await fetch(`/api/events/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },

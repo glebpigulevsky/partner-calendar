@@ -6,7 +6,8 @@ import { availabilityLabel } from "@/lib/types";
 import { humanDate } from "@/lib/dates";
 import { paletteFor } from "@/lib/colors";
 import EventForm, { EventInput } from "./EventForm";
-import { ApprovalButtons, StatusBadge } from "./EventApproval";
+import { ApprovalButtons, StatusBadge, type DecideStatus } from "./EventApproval";
+import Linkified from "./Linkified";
 
 type Props = {
   date: string;
@@ -25,7 +26,7 @@ type Props = {
   onCreateEvent: (input: EventInput) => Promise<void>;
   onUpdateEvent: (id: number, input: EventInput) => Promise<void>;
   onDeleteEvent: (id: number) => Promise<void>;
-  onDecideEvent: (id: number, status: "approved" | "declined") => Promise<void>;
+  onDecideEvent: (id: number, status: DecideStatus) => Promise<void>;
 };
 
 export default function DayModal({
@@ -132,9 +133,15 @@ export default function DayModal({
                 <span className={`h-2.5 w-2.5 rounded-full ${pal.dot}`} />
                 <span className={`font-medium ${pal.text}`}>{u.name}</span>
                 {a ? (
-                  <span>
+                  <span className="break-words">
                     is {availabilityLabel(a)}
-                    {a.note ? ` — “${a.note}”` : ""}
+                    {a.note && (
+                      <>
+                        {" — “"}
+                        <Linkified text={a.note} />
+                        {"”"}
+                      </>
+                    )}
                   </span>
                 ) : (
                   <span className="text-zinc-400">hasn&apos;t answered yet</span>
@@ -210,7 +217,11 @@ export default function DayModal({
                       {" · "}
                       <span className={pal.text}>by {creator?.name ?? "?"}</span>
                     </div>
-                    {e.notes && <div className="mt-1 text-xs text-zinc-500">{e.notes}</div>}
+                    {e.notes && (
+                      <div className="mt-1 break-words text-xs text-zinc-500">
+                        <Linkified text={e.notes} />
+                      </div>
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-1 sm:justify-end">
                     <ApprovalButtons

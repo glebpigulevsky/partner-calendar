@@ -59,8 +59,16 @@ async function init(db: Client): Promise<void> {
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
       )`,
+      `CREATE TABLE IF NOT EXISTS event_comments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        body TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
       `CREATE INDEX IF NOT EXISTS idx_availability_date ON availability(date)`,
       `CREATE INDEX IF NOT EXISTS idx_events_date ON events(date)`,
+      `CREATE INDEX IF NOT EXISTS idx_event_comments_event ON event_comments(event_id)`,
     ],
     "write"
   );
